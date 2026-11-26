@@ -1,3 +1,11 @@
+---
+type: ssot
+owner: governance-team
+last-reviewed: 2026-11-26
+lifecycle: entry
+status: active
+---
+
 # AGENTS.md — Cockpit UI
 
     > Scope: project-local developer guide for `cockpit-ui`.
