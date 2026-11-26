@@ -1,3 +1,11 @@
+---
+type: ssot
+owner: governance-team
+last-reviewed: 2026-11-26
+lifecycle: entry
+status: active
+---
+
 # cockpit-ui — Architecture
 
 > **Layer**: L3 入口层  

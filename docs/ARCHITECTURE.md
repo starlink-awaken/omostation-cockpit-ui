@@ -1,3 +1,11 @@
+---
+type: ssot
+owner: governance-team
+last-reviewed: 2026-11-26
+lifecycle: entry
+status: active
+---
+
 # Cockpit UI Architecture
 
 > Architecture overview for **Cockpit UI**. For the full workspace architecture, see [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md).

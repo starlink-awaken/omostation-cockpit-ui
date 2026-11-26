@@ -1,3 +1,11 @@
+---
+type: ssot
+owner: governance-team
+last-reviewed: 2026-11-26
+lifecycle: entry
+status: active
+---
+
 # cockpit-ui — System Boundary
 
 > 本文档描述 cockpit-ui 与 eCOS 系统其他部分的边界：暴露的接口、依赖的上游、影响的下游。
