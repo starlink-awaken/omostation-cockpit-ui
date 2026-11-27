@@ -38,5 +38,5 @@ status: active
 ## 4. 配置 / SSOT
 
 - 项目源码：`projects/cockpit-ui/`
-- 入口定义：`projects/cockpit-ui/pyproject.toml` 或 `package.json`
+- 入口定义：`projects/cockpit-ui/package.json`
 - 测试：`cd projects/cockpit-ui && bun run lint && bunx tsc --noEmit`
