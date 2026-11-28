@@ -132,7 +132,9 @@ describe('ChainStudio', () => {
     });
     await userEvent.click(screen.getByText('构建部署链'));
     await waitFor(() => {
-      expect(screen.getByText('DAG 可视化')).toBeInTheDocument();
+      expect(screen.getByText((content, element) => {
+        return element?.tagName.toLowerCase() !== 'script' && content.trim() === 'DAG 可视化';
+      })).toBeInTheDocument();
     });
   });
 });
