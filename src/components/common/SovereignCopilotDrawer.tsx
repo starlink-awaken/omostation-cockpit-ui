@@ -5,7 +5,6 @@ import {
   Sparkles,
   Bot,
   User,
-  ExternalLink,
   RotateCcw,
   Compass,
   Cpu,
@@ -13,8 +12,7 @@ import {
   FileText,
   HelpCircle,
 } from 'lucide-react';
-import { apiFetch, apiPost } from '../../api/client';
-import { asArray } from '../../api/safe';
+import { apiPost } from '../../api/client';
 import type { RouteConfig } from '../../routes';
 
 export interface CopilotMessage {

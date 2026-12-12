@@ -11,7 +11,6 @@ import {
   Trash2,
   Bell,
   X,
-  CheckCircle2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, apiPost, apiDelete } from '../../api/client';

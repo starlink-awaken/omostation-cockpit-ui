@@ -5,8 +5,6 @@ import {
   Cpu, 
   CheckCircle2, 
   ArrowRight, 
-  ExternalLink,
-  Layers,
   Inbox
 } from 'lucide-react';
 import type { LiveTelemetryState } from '../../api/liveTelemetry';

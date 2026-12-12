@@ -3,14 +3,10 @@ import {
   ShieldAlert,
   ShieldCheck,
   Activity,
-  AlertCircle,
   CheckCircle2,
   RotateCw,
   Zap,
-  Play,
   ArrowUpRight,
-  Clock,
-  CheckSquare,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, apiPost } from '../../api/client';
@@ -50,7 +46,7 @@ export default function PatrolPanel() {
   const queryClient = useQueryClient();
   const [autoRemediate, setAutoRemediate] = useState(true);
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ['resident-patrol'],
     queryFn: async () => {
       const res = await apiFetch<PatrolReport>('/api/resident/patrol');

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Play,
   RotateCw,
-  Clock,
   ShieldCheck,
   FileCode,
 } from 'lucide-react';

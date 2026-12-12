@@ -2,15 +2,11 @@ import React, { useState } from 'react';
 import {
   ShieldAlert,
   ShieldCheck,
-  ExternalLink,
   Flame,
-  AlertTriangle,
   FileText,
   Clock,
   RotateCw,
   Sparkles,
-  Eye,
-  CheckCircle2,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, apiPost } from '../../api/client';
