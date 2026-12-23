@@ -1,7 +1,7 @@
 ---
 type: ssot
 owner: governance-team
-last-reviewed: 2026-11-26
+last-reviewed: 2026-12-23
 lifecycle: entry
 status: active
 ---
@@ -45,6 +45,7 @@ bun run lint
 
 - UI 入口挂载关系以 cockpit 文档和端口注册表为准。
 - 不要在 UI 文档复制后端接口数量或端口。
+- `bun.lock` 跟踪入库，变更依赖后须同步提交 `bun.lock`。
 
 ## Verification
 
