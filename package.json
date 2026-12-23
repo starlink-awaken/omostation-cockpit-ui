@@ -38,7 +38,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
-    "happy-dom": "^20.11.1",
+    "happy-dom": "^21.0.4",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.16",
     "puppeteer-core": "^25.9.0",
