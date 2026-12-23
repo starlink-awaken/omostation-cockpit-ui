@@ -43,6 +43,8 @@ bun run lint
 
 ## Gotchas
 
+- Dependabot 语言依赖分组仅含 minor/patch（`update-types`），跨大版本单独开 PR；`groups` 配 `patterns: ["*"]` 会绕过 `ignore` 的 semver-major 限制。
+
 - UI 入口挂载关系以 cockpit 文档和端口注册表为准。
 - 不要在 UI 文档复制后端接口数量或端口。
 - `bun.lock` 跟踪入库，变更依赖后须同步提交 `bun.lock`。
