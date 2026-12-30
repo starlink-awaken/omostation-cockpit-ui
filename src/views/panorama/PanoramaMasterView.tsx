@@ -269,7 +269,7 @@ export function PanoramaMasterView() {
         <div
           role="tablist"
           aria-label="治理全景视图选择"
-          className="flex items-center gap-1 p-1 rounded-xl bg-[#0b0f19]/90 border border-slate-800/80 overflow-x-auto"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#0b0f19]/90 border border-slate-800/80 overflow-x-auto min-w-0 max-w-full w-full sm:w-auto"
         >
           {TABS.map((tab, idx) => {
             const Icon = tab.icon;
@@ -284,7 +284,7 @@ export function PanoramaMasterView() {
                 tabIndex={isActive ? 0 : -1}
                 type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-gradient-to-r from-indigo-900/60 to-blue-900/60 text-cyan-300 border border-cyan-500/40 shadow-sm'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent'
@@ -299,7 +299,7 @@ export function PanoramaMasterView() {
         </div>
 
         {/* 右侧：紧凑工具操作组 */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* 深度遥测抽屉按钮 */}
           <button
             type="button"

@@ -18,6 +18,8 @@ export interface SidebarProps {
   onToggleGroup: (group: string) => void;
   onNavigate: (routeId: string) => void;
   onOpenGuardianInspection?: () => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 export function Sidebar({
@@ -28,9 +30,11 @@ export function Sidebar({
   onToggleGroup,
   onNavigate,
   onOpenGuardianInspection,
+  mobileOpen = false,
+  onMobileClose,
 }: SidebarProps) {
   return (
-    <aside role="complementary" aria-label="控制台侧边栏" className="sidebar">
+    <aside id="cockpit-sidebar" role="complementary" aria-label="控制台侧边栏" className={`sidebar${mobileOpen ? ' open' : ''}`}>
       <div className="sidebar-header">
         <div className="logo-box-modern" aria-hidden="true">
           <svg className="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -43,6 +47,7 @@ export function Sidebar({
           <h2 className="brand-title">Cockpit Console</h2>
           <span className="brand-tag">eCOS v6</span>
         </div>
+        {onMobileClose && <button id="mobile-nav-close" type="button" className="mobile-nav-toggle" aria-label="关闭导航菜单" onClick={onMobileClose}>×</button>}
       </div>
 
       {/* Domain Filter Tabs */}
