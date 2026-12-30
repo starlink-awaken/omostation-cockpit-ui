@@ -23,6 +23,18 @@ export function AppLayout() {
   const activeTab = currentRoute?.id ?? 'Home';
 
   const [activeDomain, setActiveDomain] = useState<string>('all');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const closeMobileNav = useCallback(() => {
+    setMobileNavOpen(false);
+    requestAnimationFrame(() => document.getElementById('mobile-nav-toggle')?.focus());
+  }, []);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    document.getElementById('mobile-nav-close')?.focus();
+    const onEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeMobileNav(); };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [mobileNavOpen, closeMobileNav]);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isGuardianInspectionOpen, setIsGuardianInspectionOpen] = useState<boolean>(false);
   const telemetry = useLiveTelemetry();
@@ -86,6 +98,7 @@ export function AppLayout() {
     (tabId: string) => {
       const route = getRouteById(tabId);
       navigate(route?.path ?? '/');
+      setMobileNavOpen(false);
     },
     [navigate],
   );
@@ -222,7 +235,10 @@ export function AppLayout() {
       </a>
 
       {/* Extracted Sidebar */}
+      {mobileNavOpen && <div className="mobile-nav-backdrop" aria-hidden="true" onClick={closeMobileNav} />}
       <Sidebar
+        mobileOpen={mobileNavOpen}
+        onMobileClose={closeMobileNav}
         groupedRoutes={groupedRoutes}
         activeDomain={activeDomain}
         collapsedGroups={collapsedGroups}
@@ -236,6 +252,8 @@ export function AppLayout() {
       <main id="main-content" tabIndex={-1} className="main-content">
         {/* Extracted Topbar */}
         <Topbar
+          mobileNavOpen={mobileNavOpen}
+          onMobileNavToggle={() => mobileNavOpen ? closeMobileNav() : setMobileNavOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenCommandPalette={openWithQuery}

@@ -431,3 +431,26 @@
   color: var(--color-text-secondary);
 }
 
+
+/* Keep the accessible skip link out of normal flex layout, visible on keyboard focus. */
+.sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.sr-only-focusable:focus { position: fixed; top: 8px; left: 8px; z-index: 120; border-radius: 6px; padding: 8px 12px; background: #172554; color: #fff; }
+.main-content { min-width: 0; }
+.mobile-nav-toggle, .mobile-nav-backdrop { display: none; }
+@media (max-width: 1024px) {
+  .dashboard-container { width: 100%; height: 100dvh; }
+  .sidebar { visibility: hidden; z-index: 100; }
+  .sidebar.open { visibility: visible; }
+  .mobile-nav-backdrop { display: block; position: fixed; inset: 0; z-index: 99; background: rgba(0,0,0,.6); }
+  .mobile-nav-toggle { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #111827; color: #f1f5f9; font-size: 20px; }
+  .sidebar-header .mobile-nav-toggle { margin-left: auto; }
+  .topbar { height: auto; min-height: 60px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; padding: 8px 12px; }
+  .topbar > :last-child { grid-column: 3; grid-row: 1; }
+  .search-bar-modern, .search-bar-modern:hover, .search-bar-modern:focus-within { width: 100%; min-width: 0; padding: 4px 8px; }
+  .search-bar-modern input { min-width: 0; }
+  .topbar-actions { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .topbar-actions > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .topbar-telemetry-badge { flex-wrap: wrap; border-radius: 8px; max-width: 100%; overflow-wrap: anywhere; }
+  .telemetry-text { flex: 1 1 170px; min-width: 0; }
+  .content-area { padding: 12px; gap: 12px; min-width: 0; }
+}

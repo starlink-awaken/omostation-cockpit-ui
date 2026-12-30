@@ -139,13 +139,13 @@ export function GatesMatrixView() {
       <div className="p-4 rounded-xl bg-[#111827]/80 border border-slate-800/80 backdrop-blur-md space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-cyan-400" />
-              <h2 className="text-base font-bold tracking-tight text-white flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <ShieldCheck className="w-5 h-5 shrink-0 text-cyan-400" />
+              <h2 className="text-base font-bold tracking-tight text-white">
                 系统门禁全景矩阵
               </h2>
               {sourceState !== 'LIVE' && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 font-mono">
+                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 font-mono max-w-full [overflow-wrap:anywhere]">
                   来源 {sourceState} · {sourceFailure ?? '当前门禁未获验证'}
                 </span>
               )}
@@ -160,7 +160,7 @@ export function GatesMatrixView() {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 self-start md:self-center">
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
             {/* Quick Metrics */}
             <div className="flex items-center gap-2 text-xs bg-[#0b0f19]/80 px-2.5 py-1 rounded-lg border border-slate-800 font-mono">
               <span className="text-slate-400">{gatesUnavailable ? '当前门禁状态未获验证' : <>{gatesAreStale ? '历史快照' : '共计'} <strong className={gatesAreStale ? 'text-amber-300' : 'text-slate-200'}>{totalCount}</strong> 项</>}</span>
@@ -197,7 +197,7 @@ export function GatesMatrixView() {
         {/* Filter and Search Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2.5 border-t border-slate-800/80">
           {/* Filter Tabs */}
-          <div className="flex items-center p-0.5 rounded-lg bg-[#0b0f19]/90 border border-slate-800 text-xs w-full sm:w-auto">
+          <div className="flex flex-wrap items-center p-0.5 rounded-lg bg-[#0b0f19]/90 border border-slate-800 text-xs w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setFilter('all')}

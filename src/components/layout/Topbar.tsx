@@ -12,6 +12,8 @@ export interface TopbarProps {
   onNavigateToPanorama: () => void;
   onOpenCopilot?: () => void;
   onOpenGuardianInspection?: () => void;
+  mobileNavOpen?: boolean;
+  onMobileNavToggle?: () => void;
 }
 
 export function Topbar({
@@ -23,6 +25,8 @@ export function Topbar({
   onNavigateToPanorama,
   onOpenCopilot,
   onOpenGuardianInspection,
+  mobileNavOpen = false,
+  onMobileNavToggle,
 }: TopbarProps) {
   const [isTelemetryPopoverOpen, setIsTelemetryPopoverOpen] = useState(false);
   const snapshotState = telemetry.snapshotState ?? 'UNKNOWN';
@@ -31,6 +35,7 @@ export function Topbar({
 
   return (
     <header className="topbar">
+      {onMobileNavToggle && <button id="mobile-nav-toggle" type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen ? '关闭导航菜单' : '打开导航菜单'} aria-controls="cockpit-sidebar" aria-expanded={mobileNavOpen} onClick={onMobileNavToggle}>☰</button>}
       <div className="search-bar-modern" role="search">
         <span className="search-icon-modern">🔍</span>
         <input

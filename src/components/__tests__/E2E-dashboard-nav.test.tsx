@@ -22,7 +22,7 @@ import { ROUTES } from '../../routes';
  * Uses userEvent so React state updates settle between clicks. */
 async function expandAllGroups() {
   const user = userEvent.setup();
-  const buttons = screen.queryAllByRole('button', { expanded: false });
+  const buttons = screen.queryAllByRole('button', { expanded: false }).filter((button) => button.classList.contains('nav-group-title'));
   for (const btn of buttons) await user.click(btn);
 }
 
@@ -189,5 +189,26 @@ describe('Dashboard route count matches ROUTES config', () => {
       const expectedCount = ROUTES.filter((r) => !r.hidden).length;
       expect(navItems.length).toBeGreaterThanOrEqual(expectedCount);
     });
+  });
+});
+
+
+describe('Mobile navigation ownership', () => {
+  beforeEach(() => setupMockFetchError());
+  it('opens controlled navigation, closes on Escape and restores toggle focus', async () => {
+    const user = userEvent.setup();
+    const dom = (window as unknown as { happyDOM: { setViewport: (view: {width: number; height: number}) => void } }).happyDOM;
+    dom.setViewport({width: 390, height: 844});
+    renderDashboardAt('/');
+    const toggle = document.getElementById('mobile-nav-toggle')!;
+    const sidebar = document.getElementById('cockpit-sidebar')!;
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar).toHaveClass('open');
+    await user.keyboard('{Escape}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).not.toHaveClass('open');
+    await waitFor(() => expect(toggle).toHaveFocus());
   });
 });
