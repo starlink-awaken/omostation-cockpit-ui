@@ -453,3 +453,13 @@
 .router-startup-stats { list-style: none; padding: 0; margin: 8px 0 0; }
 .router-startup-scope { margin: 0; color: var(--antd-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .router-startup-section details { overflow-wrap: anywhere; }
+
+.indexer-lifecycle-section {
+  border-top: 1px solid var(--color-border, #30363d);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.indexer-lifecycle-section h4 { font-size: 14px; margin: 0; }

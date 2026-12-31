@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client';
+import IndexerLifecycleSection from './IndexerLifecycleSection';
 
 type ReportStatus = 'ready' | 'attention' | 'degraded';
 type RouterSummary = {
@@ -10,7 +11,7 @@ type RouterSummary = {
   degraded: number;
 };
 type RouterEntry = { module: string; status: string };
-type RouterReport = { status: ReportStatus; summary: RouterSummary; critical: RouterEntry[]; degraded: RouterEntry[] };
+type RouterReport = { status: ReportStatus; summary: RouterSummary; critical: RouterEntry[]; degraded: RouterEntry[]; indexer?: unknown };
 
 const ENDPOINT = '/api/cockpit/router-health';
 
@@ -55,7 +56,8 @@ function parseReport(value: unknown): RouterReport | null {
       new Set(classified.map((row) => row.module)).size !== classified.length ||
       classified.some((row) => failed.get(row.module) !== row.status)) return null;
   const expected = critical.length ? 'degraded' : degraded.length || !items.length ? 'attention' : 'ready';
-  return status === expected ? { status, summary: result, critical, degraded } : null;
+  return status === expected ? { status, summary: result, critical, degraded,
+    indexer: isRecord(value.background_observations) ? value.background_observations.knowledge_indexer : undefined } : null;
 }
 
 export default function RouterStartupSection() {
@@ -111,6 +113,7 @@ export default function RouterStartupSection() {
         </details>
       )}
       <p className="router-startup-scope">来源：BFF 路由加载报告；仅代表接口加载，不代表服务、任务、运行时或 L4 验收。</p>
+      <IndexerLifecycleSection payload={current?.indexer} />
     </section>
   );
 }
