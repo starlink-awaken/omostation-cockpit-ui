@@ -45,12 +45,12 @@ export default function TaskCenterPage({
 }: TaskCenterPageProps) {
   const [filterStatus, setFilterStatus] = useState<TaskStatus>('all');
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery || '');
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [workflowName, setWorkflowName] = useState('scene-to-workflow');
   const [evidencePlan, setEvidencePlan] = useState('WorkflowRun 运行证据\n外部连接回执\n结果消费反馈');
   const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
 
-  const { data: tasks, isLoading, error } = useTasks();
+  const { data: tasks, isLoading, isFetching, error, refetch } = useTasks();
   const updateStatusMutation = useUpdateTaskStatus();
   const cancelMutation = useCancelTask();
   const workflowMutation = useRequestTaskWorkflow();
@@ -64,7 +64,11 @@ export default function TaskCenterPage({
     }
   }, [initialSearchQuery]);
 
-  const displayTasks = tasks || [];
+  const displayTasks = error ? [] : tasks?.items ?? [];
+  const mutationsAvailable = tasks?.mutations_available === true && !error && !isLoading && !isFetching;
+  // Derive the detail from the latest successful list, not a stale selected record.
+  const selectedTask = displayTasks.find(task => task.id === selectedTaskId) ?? null;
+  const setSelectedTask = (task: Task | null) => setSelectedTaskId(task?.id ?? null);
 
   // Filter tasks
   const filteredTasks = displayTasks.filter((task) => {
@@ -74,16 +78,18 @@ export default function TaskCenterPage({
   });
 
   const handleStatusChange = (taskId: string, newStatus: Task['status']) => {
+    if (!mutationsAvailable) return;
     updateStatusMutation.mutate({ taskId, status: newStatus });
   };
 
   const handleCancel = (taskId: string) => {
+    if (!mutationsAvailable) return;
     cancelMutation.mutate(taskId);
   };
 
   const handleRequestWorkflow = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedTask?.scene_binding) return;
+    if (!mutationsAvailable || !selectedTask?.scene_binding) return;
     const plan = evidencePlan.split('\n').map((item) => item.trim()).filter(Boolean);
     if (!workflowName.trim() || plan.length === 0) {
       setWorkflowNotice('工作流名称和证据计划不能为空。');
@@ -113,9 +119,8 @@ export default function TaskCenterPage({
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             className="antd-btn"
-            onClick={() => {
-              // Invalidate and refetch tasks
-            }}
+            onClick={() => { void refetch(); }}
+            disabled={isFetching}
             aria-label="刷新任务"
           >
             <RefreshCw size={14} />
@@ -172,16 +177,25 @@ export default function TaskCenterPage({
             <strong>任务数据加载失败</strong>
           </div>
           <div style={{ fontSize: '14px' }}>{error.message}</div>
+          <div style={{ marginTop: '6px', fontSize: '12px' }}>当前无法确认任务状态，请刷新后重试。</div>
+        </div>
+      )}
+
+      {tasks && !error && tasks.mutations_available !== true && (
+        <div role="status" className="antd-card" style={{ padding: 12 }}>
+          <AlertCircle size={16} /> {tasks.mutations_available === false
+            ? '当前任务服务为只读，跨版本写入尚未开放。'
+            : '服务未确认任务写入能力，暂时仅可查看。'}
         </div>
       )}
 
       {/* Task List */}
-      {!isLoading && (
+      {!isLoading && !error && tasks && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {filteredTasks.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px', color: 'var(--antd-text-secondary)' }}>
               <CheckCircle size={24} className="text-success" style={{ marginBottom: '8px' }} />
-              <div>暂无任务</div>
+              <div>{displayTasks.length > 0 ? "没有匹配的任务" : "暂无任务"}</div>
             </div>
           ) : (
             filteredTasks.map((task, index) => (
@@ -262,7 +276,7 @@ export default function TaskCenterPage({
                           e.stopPropagation();
                           handleStatusChange(task.id, 'in_progress');
                         }}
-                        disabled={updateStatusMutation.isPending}
+                        disabled={!mutationsAvailable || updateStatusMutation.isPending}
                         aria-label={`开始任务 ${task.id}`}
                       >
                         <Play size={12} />
@@ -276,7 +290,7 @@ export default function TaskCenterPage({
                             e.stopPropagation();
                             handleStatusChange(task.id, 'completed');
                           }}
-                          disabled={updateStatusMutation.isPending}
+                          disabled={!mutationsAvailable || updateStatusMutation.isPending}
                           aria-label={`完成任务 ${task.id}`}
                         >
                           <CheckCircle size={12} />
@@ -287,7 +301,7 @@ export default function TaskCenterPage({
                             e.stopPropagation();
                             handleStatusChange(task.id, 'paused');
                           }}
-                          disabled={updateStatusMutation.isPending}
+                          disabled={!mutationsAvailable || updateStatusMutation.isPending}
                           aria-label={`暂停任务 ${task.id}`}
                         >
                           <Pause size={12} />
@@ -301,7 +315,7 @@ export default function TaskCenterPage({
                           e.stopPropagation();
                           handleCancel(task.id);
                         }}
-                        disabled={cancelMutation.isPending}
+                        disabled={!mutationsAvailable || cancelMutation.isPending}
                         aria-label={`取消任务 ${task.id}`}
                       >
                         <X size={12} />
@@ -341,6 +355,7 @@ export default function TaskCenterPage({
               width: '90%',
               maxHeight: '80vh',
               overflow: 'auto',
+              background: 'var(--antd-bg-elevated, #171a22)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -356,6 +371,7 @@ export default function TaskCenterPage({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {!mutationsAvailable && <div role="status" className="text-muted">当前仅可查看任务，操作不可用。</div>}
               <div>
                 <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)', marginBottom: '4px' }}>标题</div>
                 <div style={{ fontWeight: 500 }}>{selectedTask.title}</div>
@@ -452,10 +468,10 @@ export default function TaskCenterPage({
                     <form onSubmit={handleRequestWorkflow} style={{ display: 'grid', gap: '8px' }} aria-label="请求 Workflow Mesh">
                       <strong>请求进入 Workflow Mesh</strong>
                       <span style={{ color: 'var(--antd-text-secondary)', fontSize: '12px' }}>只记录 WorkflowRequested；后续仍需审批、能力健康和预算准入，不会启动 worker。</span>
-                      <input className="antd-input" aria-label="任务工作流名称" value={workflowName} onChange={(event) => setWorkflowName(event.target.value)} />
-                      <textarea className="antd-input" aria-label="任务证据计划" value={evidencePlan} onChange={(event) => setEvidencePlan(event.target.value)} rows={3} />
-                      <button className="antd-btn antd-btn-primary" type="submit" disabled={workflowMutation.isPending} aria-label="请求任务 Workflow">
-                        <GitBranch size={14} /> {workflowMutation.isPending ? '请求中...' : '请求 Workflow'}
+                      <input className="antd-input" aria-label="任务工作流名称" disabled={!mutationsAvailable} value={workflowName} onChange={(event) => setWorkflowName(event.target.value)} />
+                      <textarea className="antd-input" aria-label="任务证据计划" disabled={!mutationsAvailable} value={evidencePlan} onChange={(event) => setEvidencePlan(event.target.value)} rows={3} />
+                      <button className="antd-btn antd-btn-primary" type="submit" disabled={!mutationsAvailable || workflowMutation.isPending} style={!mutationsAvailable ? { opacity: 0.5, cursor: "not-allowed" } : undefined} aria-label="请求任务 Workflow">
+                        <GitBranch size={14} /> {!mutationsAvailable ? '只读，暂不可请求' : workflowMutation.isPending ? '请求中...' : '请求 Workflow'}
                       </button>
                       {workflowMutation.error && <span role="alert" style={{ color: 'var(--antd-error)' }}>{workflowMutation.error instanceof Error ? workflowMutation.error.message : 'Workflow 请求失败'}</span>}
                       {workflowNotice && <span role="status" style={{ color: '#237804', fontSize: '12px' }}>{workflowNotice}</span>}

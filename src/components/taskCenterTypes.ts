@@ -45,6 +45,8 @@ export interface Task {
 
 export interface TaskListResponse {
   items: Task[];
+  // Explicit server observation; missing (legacy backend) is not permission.
+  mutations_available?: boolean;
 }
 
 export interface TaskCenterPageProps {
