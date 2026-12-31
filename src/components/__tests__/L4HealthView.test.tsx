@@ -45,18 +45,18 @@ describe('L4HealthView', () => {
         return {
           ok: true,
           json: async () => ({
-            timestamp: '2026-08-01T12:00:00Z',
+            timestamp: new Date().toISOString(),
             total_domains: 3,
-            document_domains: 2,
+            document_domains: 3,
             healthy_count: 2,
             unhealthy_count: 1,
             health_rate: '66.7%',
-            data_quality: 'complete',
+            data_quality: 'live',
             degraded_reasons: [],
             domains: [
-              { id: 'knowledge', name: '知识', exists: true, fresh: true, issue_count: 0, capabilities: ['search', 'index'] },
-              { id: 'governance', name: '治理', exists: true, fresh: true, issue_count: 1, capabilities: ['policy'] },
-              { id: 'infra', name: '基础设施', exists: true, fresh: false, issue_count: 0, capabilities: ['monitor'] },
+              { id: 'knowledge', name: '知识', exists: true, fresh: true, issue_count: 0, issues: [], has_state: true, has_status: true, signal_count: 1, capabilities: ['search', 'index'] },
+              { id: 'governance', name: '治理', exists: true, fresh: true, issue_count: 1, issues: [{ level: 'warning', message: 'fixture' }], has_state: true, has_status: true, signal_count: 1, capabilities: ['policy'] },
+              { id: 'infra', name: '基础设施', exists: true, fresh: false, issue_count: 0, issues: [], has_state: true, has_status: true, signal_count: 1, capabilities: ['monitor'] },
             ],
           }),
         } as Response;
@@ -65,6 +65,7 @@ describe('L4HealthView', () => {
         return {
           ok: true,
           json: async () => ({
+            data_quality: 'live',
             total_records: 0,
             date_range: { start: '2026-07-25', end: '2026-08-01' },
             trends: {},
@@ -75,6 +76,7 @@ describe('L4HealthView', () => {
       return {
         ok: true,
         json: async () => ({
+          data_quality: 'live',
           total_signals: 0,
           by_domain: {},
           by_type: {},
@@ -87,6 +89,16 @@ describe('L4HealthView', () => {
     await waitFor(() => {
       expect(container.textContent).toContain('知识');
       expect(container.textContent).toContain('治理');
+      expect(container.textContent).toContain('观测就绪');
     });
+  });
+
+  it('rejects incomplete legacy shape instead of displaying unmeasured domains', async () => {
+    vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({
+      timestamp: new Date().toISOString(), data_quality: 'complete', domains: [{ id: 'bad', name: '虚假域' }],
+    }) } as Response);
+    const { container } = renderWithProviders(<L4HealthView />);
+    await screen.findByText('健康数据不可用', {}, { timeout: 10000 });
+    expect(container.textContent).not.toContain('虚假域');
   });
 });
