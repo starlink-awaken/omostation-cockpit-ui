@@ -70,6 +70,13 @@ describe('HomePage truthfulness contract', () => {
           active_tasks: 1,
           today_requests: 42,
           today_requests_change: 3,
+          data_quality: 'complete',
+          observations: {
+            health_score: { state: 'observed', source: 'l4_document_freshness', value: 87 },
+            active_services: { state: 'observed', source: 'runtime_service_probe', value: { active: 4, total: 5 } },
+            active_tasks: { state: 'observed', source: 'omo_active_queue', value: 1 },
+            today_requests: { state: 'observed', source: 'l4_request_count', value: 42 },
+          },
         }), { status: 200 });
       }
       if (url.startsWith('/api/alerts')) {
