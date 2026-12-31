@@ -433,3 +433,23 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* Router loading evidence is deliberately separate from system health. */
+.router-startup-section {
+  padding: 16px;
+  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.router-startup-heading, .router-startup-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.router-startup-heading { justify-content: space-between; }
+.router-startup-stats { list-style: none; padding: 0; margin: 8px 0 0; }
+.router-startup-scope { margin: 0; color: var(--antd-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.router-startup-section details { overflow-wrap: anywhere; }

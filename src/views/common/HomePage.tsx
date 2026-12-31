@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import './HomePage.css';
 import HealthSummarySection from '../../components/home/HealthSummarySection';
+import RouterStartupSection from '../../components/home/RouterStartupSection';
 import AlertFeedSection from '../../components/home/AlertFeedSection';
 import MetricsTrendSection from '../../components/home/MetricsTrendSection';
 import RecentTasksSection from '../../components/home/RecentTasksSection';
@@ -262,6 +263,8 @@ export default function HomePage({ onTabChange }: HomePageProps) {
         onOpenProject={(projectId) => openCockpitNavigationTarget({ tab: 'SystemMap', focusProjectId: projectId })}
         onViewTasks={() => openCockpitNavigationTarget({ tab: 'TaskCenter', taskQuery: 'system-map-focus' })}
       />
+
+      <RouterStartupSection />
 
       <HealthSummarySection
         healthScore={healthSummary?.health_score ?? 0}
