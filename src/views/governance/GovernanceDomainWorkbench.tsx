@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AppWindow, ClipboardCheck, Compass, Layers, ShieldCheck } from 'lucide-react';
 import { openCockpitNavigationTarget, type CockpitNavigationTarget } from '../../components/cockpitNavigation';
 import { useSystemMap, useDebt, useOmoStatus, useL4Health, useCreateTask } from '../../api/hooks';
+import { summarizeL4Coverage, isL4DomainReady } from '../../api/hooks/governance';
 import GovernanceBaseBridgeBanner from '../../components/common/GovernanceBaseBridgeBanner';
 import { useToast } from '../../components/common/Toast';
 
@@ -78,22 +79,6 @@ interface DebtPayload {
   items?: DebtItem[];
 }
 
-interface L4HealthDomain {
-  id: string;
-  name: string;
-  fresh: boolean;
-  issue_count: number;
-  signal_count: number;
-}
-
-interface L4HealthPayload {
-  total_domains?: number;
-  healthy_count?: number;
-  unhealthy_count?: number;
-  health_rate?: string;
-  domains?: L4HealthDomain[];
-}
-
 interface GovernanceDomainWorkbenchProps {
   currentPage: string;
   onNavigate?: (tab: string) => void;
@@ -167,25 +152,26 @@ export default function GovernanceDomainWorkbench({
   const summary = useMemo(() => {
     const systemMap = systemMapData as unknown as SystemMapGovernanceLite || {};
     const debt = debtData as unknown as DebtPayload || {};
-    const l4Health = l4HealthData as unknown as L4HealthPayload || {};
+    const l4Health = l4HealthError ? undefined : l4HealthData;
+    const l4Coverage = summarizeL4Coverage(l4Health);
 
     const systemMapAvailable = !systemMapError && !systemMapLoading;
     const debtAvailable = !debtError && !debtLoading;
     const omoStatusAvailable = !omoStatusError && !omoStatusLoading;
-    const l4HealthAvailable = !l4HealthError && !l4HealthLoading;
+    const l4HealthAvailable = !l4HealthError && !l4HealthLoading && l4Coverage?.complete === true;
 
     const sourceErrors: string[] = [];
     if (systemMapError) sourceErrors.push('系统地图');
     if (debtError) sourceErrors.push('技术债账本');
     if (omoStatusError) sourceErrors.push('OMO 状态');
-    if (l4HealthError) sourceErrors.push('L4 健康');
+    if (!l4HealthLoading && !l4HealthAvailable) sourceErrors.push('L4 观测（不可用或覆盖不完整）');
 
     const projectSummary = systemMap.project_portfolio?.summary;
     const domainSummary = systemMap.domain_apps?.summary;
     const blockedProjects = projectSummary?.blocked || 0;
     const openDebt = debt.open || 0;
     const securityAttention = domainSummary?.security_attention_apps || 0;
-    const unhealthyDomains = l4Health.unhealthy_count || 0;
+    const unhealthyDomains = l4Coverage?.notReady ?? 0;
 
     let nextAction = '先回系统地图确定组合阻塞，再决定治理落点。';
     let nextTab = 'SystemMap';
@@ -205,7 +191,7 @@ export default function GovernanceDomainWorkbench({
       nextAction = `有 ${securityAttention} 个领域应用还在吃安全关注，先看领域挂载。`;
       nextTab = 'DomainApps';
     } else if (!l4HealthAvailable) {
-      nextAction = 'L4 健康证据暂不可用，先重试后再判断异常域。';
+      nextAction = 'L4 观测证据不可用或覆盖不完整，先确认缺失域和来源后再判断。';
       nextTab = 'L4Health';
     } else if (unhealthyDomains > 0) {
       nextAction = `L4 还有 ${unhealthyDomains} 个不健康域，先看域健康。`;
@@ -230,10 +216,10 @@ export default function GovernanceDomainWorkbench({
       topGap: systemMap.gaps?.[0],
       topRoadmap: systemMap.roadmap?.items?.[0],
       debt,
-      l4Health,
+      l4Coverage,
       topDebt: debt.items?.find((item) => item.lifecycle_state !== 'closed') || debt.items?.[0],
       topAttentionApp: systemMap.domain_apps?.attention_items?.[0],
-      topUnhealthyDomain: l4Health.domains?.find((domain) => !domain.fresh) || l4Health.domains?.[0],
+      topUnhealthyDomain: l4HealthAvailable ? l4Health?.domains.find((domain) => !isL4DomainReady(domain)) : undefined,
     };
   }, [systemMapData, systemMapError, systemMapLoading, debtData, debtError, debtLoading, omoStatusError, omoStatusLoading, l4HealthData, l4HealthError, l4HealthLoading]);
 
@@ -354,9 +340,9 @@ export default function GovernanceDomainWorkbench({
           <small>{summary.systemMapUnavailable ? '领域挂载证据不可用' : `运行中 ${summary.domainSummary?.running ?? 0} · 安全关注 ${summary.securityAttention}`}</small>
         </div>
         <div className="governance-workbench-card">
-          <span>L4 健康率</span>
-          <strong>{summary.l4HealthUnavailable ? 'N/A' : summary.l4Health.health_rate || '0%'}</strong>
-          <small>{summary.l4HealthUnavailable ? 'L4 健康证据不可用' : `健康 ${summary.l4Health.healthy_count ?? 0} · 异常 ${summary.unhealthyDomains}`}</small>
+          <span>L4 域观测就绪率</span>
+          <strong>{summary.l4HealthUnavailable || !summary.l4Coverage ? 'N/A' : `${(100 * summary.l4Coverage.ready / summary.l4Coverage.observed).toFixed(1)}%`}</strong>
+          <small>{summary.l4HealthUnavailable ? (summary.l4Coverage ? `已观测 ${summary.l4Coverage.observed} · 未观测 ${summary.l4Coverage.missing}，不能推断全域` : 'L4 观测证据不可用') : `已观测就绪 ${summary.l4Coverage?.ready} · 未就绪 ${summary.unhealthyDomains}`}</small>
         </div>
         <button
           type="button"
@@ -377,8 +363,8 @@ export default function GovernanceDomainWorkbench({
               把项目阻塞、技术债、领域安全和域健康异常直接沉到任务中心，保留跨域证据和收口路径。
             </p>
           </div>
-          <span className={`status-badge ${summary.blockedProjects || summary.openDebt || summary.securityAttention || summary.unhealthyDomains ? 'degraded' : 'online'}`}>
-            {summary.blockedProjects || summary.openDebt || summary.securityAttention || summary.unhealthyDomains ? '发现治理事项' : '抽查承接'}
+          <span className={`status-badge ${summary.sourceErrors.length || summary.l4HealthUnavailable || summary.blockedProjects || summary.openDebt || summary.securityAttention || summary.unhealthyDomains ? 'degraded' : 'online'}`}>
+            {summary.sourceErrors.length || summary.l4HealthUnavailable ? '观测证据不完整' : summary.blockedProjects || summary.openDebt || summary.securityAttention || summary.unhealthyDomains ? '发现治理事项' : '抽查承接'}
           </span>
         </div>
         <article className="action-surface-item" style={{ alignItems: 'flex-start' }}>
@@ -495,7 +481,7 @@ export default function GovernanceDomainWorkbench({
               <AppWindow size={16} />
               领域与域健康
             </strong>
-            <small>{summary.l4HealthUnavailable ? '域数量证据不可用' : `${summary.l4Health.total_domains ?? 0} 个域`}</small>
+            <small>{summary.l4HealthUnavailable ? '全域观测证据不完整' : `${summary.l4Coverage?.observed} 个已观测文档域`}</small>
           </div>
           <div className="governance-workbench-list">
             {summary.topAttentionApp ? (

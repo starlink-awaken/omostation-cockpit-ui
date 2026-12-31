@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 /**
  * L4HealthView — L4 域健康监控.
  *
@@ -10,9 +9,8 @@
  *   - 域健康任务登记模式
  */
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   CheckCircle,
   RefreshCw,
@@ -21,121 +19,20 @@ import {
   TrendingUp,
   XCircle,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { apiFetch } from '../../api/client';
-
-// ── Types ──
-
-interface DomainHealth {
-  id: string;
-  name: string;
-  exists: boolean;
-  fresh: boolean;
-  issue_count: number;
-  issues: Array<{ level: string; message: string }>;
-  has_state: boolean;
-  has_status: boolean;
-  signal_count: number;
-  capabilities: string[];
-}
-
-interface HealthData {
-  timestamp: string;
-  total_domains: number;
-  document_domains: number;
-  healthy_count: number;
-  unhealthy_count: number;
-  health_rate: string;
-  data_quality?: 'available' | 'degraded' | 'unavailable';
-  degraded_reasons?: string[];
-  domains: DomainHealth[];
-}
-
-interface TrendData {
-  total_records: number;
-  date_range: { start: string; end: string };
-  trends: Record<string, {
-    health_rate: number;
-    avg_issues: number;
-    max_issues: number;
-    avg_signals: number;
-    max_signals: number;
-    min_signals: number;
-    record_count: number;
-  }>;
-  anomalies: Array<{ domain: string; type: string; severity: string; message: string }>;
-}
-
-interface SignalData {
-  total_signals: number;
-  by_domain: Record<string, number>;
-  by_type: Record<string, number>;
-  patterns: Array<{ pattern: string; level: string; message: string }>;
-  risks: Array<{ risk: string; severity: string; message: string }>;
-}
-
-// ── Hooks ──
-
-function useL4Health() {
-  return useQuery({
-    queryKey: ['l4-health'],
-    queryFn: async () => {
-      const response = await apiFetch<HealthData>('/api/l4/health');
-      if (!response.ok) {
-        throw new Error(response.error || 'Failed to fetch L4 health');
-      }
-      return response.data;
-    },
-    staleTime: 30000,
-    refetchInterval: 30000,
-    retry: 3,
-  });
-}
-
-function useL4Trend() {
-  return useQuery({
-    queryKey: ['l4-trend'],
-    queryFn: async () => {
-      const response = await apiFetch<TrendData>('/api/l4/trend');
-      if (!response.ok) {
-        throw new Error(response.error || 'Failed to fetch L4 trend');
-      }
-      return response.data;
-    },
-    staleTime: 60000,
-    refetchInterval: 60000,
-    retry: 3,
-  });
-}
-
-function useL4Signal() {
-  return useQuery({
-    queryKey: ['l4-signal'],
-    queryFn: async () => {
-      const response = await apiFetch<SignalData>('/api/l4/signal');
-      if (!response.ok) {
-        throw new Error(response.error || 'Failed to fetch L4 signal');
-      }
-      return response.data;
-    },
-    staleTime: 60000,
-    refetchInterval: 60000,
-    retry: 3,
-  });
-}
-
-// ── Pure helpers ──
-
-function isHealthyDomain(domain: DomainHealth): boolean {
-  return domain.fresh && domain.issue_count === 0 && domain.has_state && domain.has_status;
-}
+import { useL4Health, useL4Trend, useL4Signals, summarizeL4Coverage, isL4DomainReady, type DomainHealth } from '../../api/hooks/governance';
 
 // ── Component ──
 
 export default function L4HealthView() {
-  const { data: healthData, isLoading: healthLoading, error: healthError, refetch: refetchHealth } = useL4Health();
-  const { data: trendData, isLoading: trendLoading, error: trendError } = useL4Trend();
-  const { data: signalData, isLoading: signalLoading, error: signalError } = useL4Signal();
+  const health = useL4Health();
+  const trend = useL4Trend();
+  const signals = useL4Signals();
+  const healthLoading = health.isLoading;
+  const healthError = health.error;
+  const healthData = healthError || health.data?.data_quality === 'unavailable' ? undefined : health.data;
+  const trendData = trend.error || trend.data?.data_quality === 'unavailable' ? undefined : trend.data;
+  const signalData = signals.error || signals.data?.data_quality === 'unavailable' ? undefined : signals.data;
+  const coverage = summarizeL4Coverage(healthData);
 
   // 搜索筛选状态
   const [healthQuery, setHealthQuery] = useState('');
@@ -143,19 +40,19 @@ export default function L4HealthView() {
   const [anomalyQuery, setAnomalyQuery] = useState('');
   const [patternQuery, setPatternQuery] = useState('');
 
-  const isLoading = healthLoading || trendLoading || signalLoading;
+  const isRefreshing = health.isFetching || trend.isFetching || signals.isFetching;
 
   // 三源独立错误处理: 一个失败不影响另外两个
-  const healthUnavailable = healthError || healthData?.data_quality === 'unavailable';
-  const degradedReasons = healthData?.degraded_reasons || [];
+  const healthUnavailable = healthError || health.data?.data_quality === 'unavailable';
+  const degradedReasons = health.data?.degraded_reasons ?? [];
 
   // 域筛选
   const filteredDomains = useMemo(() => {
     if (!healthData?.domains) return [];
     return healthData.domains.filter((domain) => {
       // 状态筛选
-      if (healthStatusFilter === 'healthy' && !isHealthyDomain(domain)) return false;
-      if (healthStatusFilter === 'unhealthy' && isHealthyDomain(domain)) return false;
+      if (healthStatusFilter === 'healthy' && !isL4DomainReady(domain)) return false;
+      if (healthStatusFilter === 'unhealthy' && isL4DomainReady(domain)) return false;
       // 搜索筛选
       if (healthQuery) {
         const query = healthQuery.toLowerCase();
@@ -190,23 +87,26 @@ export default function L4HealthView() {
   }, [signalData, patternQuery]);
 
   const getHealthIcon = (domain: DomainHealth) => {
+    if (!coverage?.timestampCurrent) return <AlertTriangle size={16} className="text-muted" />;
     if (!domain.exists) return <XCircle size={16} className="text-muted" />;
     if (!domain.fresh) return <AlertTriangle size={16} className="text-warning" />;
-    if (domain.issue_count > 0) return <AlertTriangle size={16} className="text-warning" />;
+    if (!domain.has_state || !domain.has_status || domain.issue_count > 0) return <AlertTriangle size={16} className="text-warning" />;
     return <CheckCircle size={16} className="text-success" />;
   };
 
   const getHealthStatus = (domain: DomainHealth) => {
+    if (!coverage?.timestampCurrent) return '历史或时间异常快照';
     if (!domain.exists) return '不存在';
     if (!domain.fresh) return '过期';
+    if (!domain.has_state || !domain.has_status) return '观测证据缺失';
     if (domain.issue_count > 0) return `${domain.issue_count} 问题`;
-    return '健康';
+    return '观测就绪';
   };
 
   const getHealthColor = (domain: DomainHealth) => {
-    if (!domain.exists) return 'var(--antd-text-muted)';
+    if (!coverage?.timestampCurrent || !domain.exists) return 'var(--antd-text-muted)';
     if (!domain.fresh) return 'var(--antd-warning)';
-    if (domain.issue_count > 0) return 'var(--antd-warning)';
+    if (!domain.has_state || !domain.has_status || domain.issue_count > 0) return 'var(--antd-warning)';
     return 'var(--antd-success)';
   };
 
@@ -217,7 +117,7 @@ export default function L4HealthView() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Shield size={20} aria-hidden="true" className="text-primary" />
           <h1 style={{ fontSize: '18px', margin: 0, fontWeight: 600 }}>L4 健康监控</h1>
-          {healthData && (
+          {healthData && Number.isFinite(Date.parse(healthData.timestamp)) && (
             <span style={{ fontSize: '12px', color: 'var(--antd-text-muted)' }}>
               更新于 {new Date(healthData.timestamp).toLocaleTimeString()}
             </span>
@@ -225,11 +125,11 @@ export default function L4HealthView() {
         </div>
         <button
           className="antd-btn"
-          onClick={() => { refetchHealth(); }}
-          disabled={isLoading}
+          onClick={() => { void health.refetch(); void trend.refetch(); void signals.refetch(); }}
+          disabled={isRefreshing}
           aria-label="刷新健康数据"
         >
-          <RefreshCw size={14} className={isLoading ? 'spinning' : ''} />
+          <RefreshCw size={14} className={isRefreshing ? 'spinning' : ''} />
           <span>刷新</span>
         </button>
       </div>
@@ -256,7 +156,7 @@ export default function L4HealthView() {
       )}
 
       {/* Loading State */}
-      {isLoading && !healthData && (
+      {healthLoading && !healthData && (
         <div style={{ textAlign: 'center', padding: '40px', color: 'var(--antd-text-secondary)' }}>
           <RefreshCw size={24} className="spinning" style={{ marginBottom: '8px' }} />
           <div>加载中...</div>
@@ -264,7 +164,7 @@ export default function L4HealthView() {
       )}
 
       {/* Error State */}
-      {healthUnavailable && !isLoading && (
+      {healthUnavailable && !healthLoading && (
         <div role="alert" style={{
           padding: '16px',
           border: '1px solid rgba(255, 71, 87, 0.35)',
@@ -282,49 +182,63 @@ export default function L4HealthView() {
         </div>
       )}
 
+      {/* Independently report absent or degraded observations; old cache is never current evidence. */}
+      {[{ name: '趋势', query: trend }, { name: '信号', query: signals }].map(({ name, query }) =>
+        query.error || query.data?.data_quality === 'unavailable' || query.data?.data_quality === 'degraded' ? (
+          <div className="error-banner" role="alert" key={name}>
+            <AlertTriangle size={16} /> {name}数据{query.data?.data_quality === 'degraded' && !query.error ? '降级' : '不可用'}：
+            {query.error?.message || query.data?.degraded_reasons?.join('；') || '当前没有完整观测证据'}
+            <button className="antd-btn" type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>重试{name}</button>
+          </div>
+        ) : null
+      )}
+
       {/* Health Summary */}
-      {healthData && (
+      {healthData && coverage && (
         <div className="antd-card">
           <div className="section-header" style={{ marginBottom: '16px' }}>
             <h2 style={{ fontSize: '15px', margin: 0, fontWeight: 600 }}>健康概览</h2>
-            {healthData.data_quality && healthData.data_quality !== 'available' && (
-              <span style={{ fontSize: '12px', color: 'var(--antd-warning)' }}>
-                数据质量: {healthData.data_quality === 'degraded' ? '降级' : '不可用'}
-              </span>
-            )}
+            <span className="text-muted" style={{ fontSize: '12px' }}>
+              {coverage.complete ? '观测覆盖完整' : '观测覆盖不完整，不能推断全域就绪'}
+            </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '16px' }}>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--antd-primary)' }}>
-                {healthData.total_domains}
+                {coverage.observed}/{healthData.document_domains}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>总域数</div>
+              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>已观测/声明文档域</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--antd-success)' }}>
-                {healthData.healthy_count}
+              <div style={{ fontSize: '24px', fontWeight: 700, color: coverage.timestampCurrent ? 'var(--antd-success)' : 'var(--antd-text-muted)' }}>
+                {coverage.timestampCurrent ? coverage.ready : 'N/A'}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>健康</div>
+              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>已观测就绪</div>
             </div>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--antd-error)' }}>
-                {healthData.unhealthy_count}
+                {coverage.timestampCurrent ? coverage.notReady : 'N/A'}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>异常</div>
+              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>已观测未就绪</div>
             </div>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--antd-primary)' }}>
-                {healthData.health_rate}
+                {coverage.missing}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>健康率</div>
+              <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>未观测文档域</div>
             </div>
           </div>
+          <p className="text-muted" style={{ margin: '12px 0 0' }}>
+            来源新鲜率（仅已观测域）：{coverage.observed && coverage.countConsistent ? healthData.health_rate : 'N/A'}；这是域观测，不是系统级 L4 认证。
+            {!coverage.timestampCurrent && ' 本次来源时间未知、过期或异常，不作为当前就绪证据。'}
+            {!coverage.countConsistent && ' 来源统计与观测行不一致，需核对生产者。'}
+          </p>
         </div>
       )}
 
       {/* Domain List with Filters */}
-      {filteredDomains.length > 0 && (
+      {healthData && (
         <div className="antd-card">
           <div className="section-header" style={{ marginBottom: '16px' }}>
             <h2 style={{ fontSize: '15px', margin: 0, fontWeight: 600 }}>域健康状态</h2>
@@ -351,8 +265,8 @@ export default function L4HealthView() {
               aria-label="按状态筛选"
             >
               <option value="all">全部状态</option>
-              <option value="healthy">健康</option>
-              <option value="unhealthy">异常</option>
+              <option value="healthy">观测就绪</option>
+              <option value="unhealthy">未就绪</option>
             </select>
             {(healthQuery || healthStatusFilter !== 'all') && (
               <button
@@ -365,6 +279,7 @@ export default function L4HealthView() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {filteredDomains.length === 0 && <p className="text-muted" role="status">{healthData.domains.length ? '当前筛选无匹配；可以清除筛选。' : '本次未观测到文档域。'}</p>}
             {filteredDomains.map((domain) => (
               <div
                 key={domain.id}
@@ -401,7 +316,7 @@ export default function L4HealthView() {
       )}
 
       {/* Signal Patterns with Filter */}
-      {filteredPatterns.length > 0 && (
+      {signalData && (
         <div className="antd-card">
           <div className="section-header" style={{ marginBottom: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -409,7 +324,7 @@ export default function L4HealthView() {
               <h2 style={{ fontSize: '15px', margin: 0, fontWeight: 600 }}>信号模式</h2>
             </div>
             <span style={{ fontSize: '12px', color: 'var(--antd-text-muted)' }}>
-              总信号: {signalData?.total_signals || 0}
+              已观测信号: {signalData.total_signals}
             </span>
           </div>
 
@@ -424,19 +339,20 @@ export default function L4HealthView() {
           />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {filteredPatterns.length === 0 && <p className="text-muted" role="status">{signalData.patterns.length ? '当前筛选无匹配。' : '本次观测未记录信号模式；不代表全域无风险。'}</p>}
             {filteredPatterns.map((pattern, index) => (
               <div
                 key={index}
                 style={{
                   padding: '12px',
-                  background: pattern.level === 'error'
+                  background: (pattern.level === 'error' || pattern.level === '🔴')
                     ? 'rgba(255, 71, 87, 0.08)'
-                    : pattern.level === 'warning'
+                    : (pattern.level === 'warning' || pattern.level === '⚠️')
                     ? 'rgba(255, 184, 0, 0.08)'
                     : 'rgba(0, 242, 254, 0.03)',
-                  border: `1px solid ${pattern.level === 'error'
+                  border: `1px solid ${(pattern.level === 'error' || pattern.level === '🔴')
                     ? 'rgba(255, 71, 87, 0.35)'
-                    : pattern.level === 'warning'
+                    : (pattern.level === 'warning' || pattern.level === '⚠️')
                     ? 'rgba(255, 184, 0, 0.35)'
                     : 'rgba(0, 242, 254, 0.08)'}`,
                   borderRadius: '4px',
@@ -486,7 +402,7 @@ export default function L4HealthView() {
       )}
 
       {/* Trend Data with Anomaly Filter */}
-      {trendData && (Object.keys(trendData.trends).length > 0 || filteredAnomalies.length > 0) && (
+      {trendData && (
         <div className="antd-card">
           <div className="section-header" style={{ marginBottom: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -499,7 +415,7 @@ export default function L4HealthView() {
           </div>
 
           {/* 异常筛选 */}
-          {filteredAnomalies.length > 0 && (
+          {trendData.anomalies.length > 0 && (
             <>
               <input
                 type="search"
@@ -511,6 +427,7 @@ export default function L4HealthView() {
                 aria-label="搜索异常"
               />
               <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {filteredAnomalies.length === 0 && <p className="text-muted" role="status">当前筛选无匹配异常。</p>}
                 {filteredAnomalies.map((anomaly, index) => (
                   <div key={index} style={{
                     padding: '10px',
@@ -526,6 +443,7 @@ export default function L4HealthView() {
             </>
           )}
 
+          {Object.keys(trendData.trends).length === 0 && <p className="text-muted" role="status">没有足够的历史观测生成趋势。</p>}
           {Object.keys(trendData.trends).length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
               {Object.entries(trendData.trends).map(([domain, trend]) => (
@@ -540,7 +458,7 @@ export default function L4HealthView() {
                 >
                   <div style={{ fontWeight: 500, marginBottom: '8px' }}>{domain}</div>
                   <div style={{ fontSize: '12px', color: 'var(--antd-text-secondary)' }}>
-                    <div>健康率: {(trend.health_rate * 100).toFixed(1)}%</div>
+                    <div>新鲜率: {trend.health_rate.toFixed(1)}%</div>
                     <div>平均问题: {trend.avg_issues.toFixed(1)}</div>
                     <div>平均信号: {trend.avg_signals.toFixed(1)}</div>
                   </div>
