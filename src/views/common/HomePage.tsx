@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import './HomePage.css';
 import HealthSummarySection from '../../components/home/HealthSummarySection';
+import WorkAgentCoverageSection from '../../components/home/WorkAgentCoverageSection';
 import RouterStartupSection from '../../components/home/RouterStartupSection';
 import AlertFeedSection from '../../components/home/AlertFeedSection';
 import MetricsTrendSection from '../../components/home/MetricsTrendSection';
@@ -271,6 +272,8 @@ export default function HomePage({ onTabChange }: HomePageProps) {
         summary={healthSummary}
         dataQuality={summaryQuery.isFetching ? 'loading' : sourceQuality.summary}
       />
+
+      <WorkAgentCoverageSection summary={healthSummary} loading={summaryQuery.isFetching} unavailable={summaryQuery.isError} />
 
       <ThoughtStreamSection thoughts={thoughts} />
 

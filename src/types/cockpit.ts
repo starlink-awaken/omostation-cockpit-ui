@@ -27,6 +27,7 @@ export interface HealthSummary {
   data_quality?: 'complete' | 'partial' | 'unavailable' | string;
   degraded_reasons?: string[];
   observations?: Record<string, unknown>;
+  external_observations?: Record<string, unknown>;
 }
 
 /** 告警条目 */
