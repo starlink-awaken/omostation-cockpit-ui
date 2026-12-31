@@ -11,6 +11,7 @@ import { openCockpitNavigationTarget } from '../../components/cockpitNavigation'
 import type { HealthSummary, CockpitAlert, CockpitTask, DataPoint } from '../../types/cockpit';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client';
+import { projectHealthSummary } from '../../domain/healthSummaryEvidence';
 
 type DataQuality = 'loading' | 'complete' | 'partial' | 'unavailable';
 type HomeSource = 'summary' | 'alerts' | 'tasks' | 'metrics' | 'thoughts' | 'focus';
@@ -207,7 +208,7 @@ export default function HomePage({ onTabChange }: HomePageProps) {
 
   // Derive data quality per source
   const sourceQuality: Record<HomeSource, DataQuality> = {
-    summary: summaryQuery.isLoading ? 'loading' : summaryQuery.isError ? 'unavailable' : 'complete',
+    summary: summaryQuery.isLoading ? 'loading' : summaryQuery.isError ? 'unavailable' : projectHealthSummary(summaryQuery.data ?? null).quality,
     alerts: alertsQuery.isLoading ? 'loading' : alertsQuery.isError ? 'unavailable' : 'complete',
     tasks: tasksQuery.isLoading ? 'loading' : tasksQuery.isError ? 'unavailable' : 'complete',
     metrics: metricsQuery.isLoading ? 'loading' : metricsQuery.isError ? 'unavailable' : 'complete',
@@ -219,10 +220,10 @@ export default function HomePage({ onTabChange }: HomePageProps) {
     metricsQuery.isLoading || thoughtsQuery.isLoading || focusQuery.isLoading;
 
   const failedSources = (Object.entries(sourceQuality) as [HomeSource, DataQuality][])
-    .filter(([, q]) => q === 'unavailable')
+    .filter(([, q]) => q === 'unavailable' || q === 'partial')
     .map(([s]) => SOURCE_LABELS[s]);
 
-  const successCount = Object.values(sourceQuality).filter((q) => q === 'complete').length;
+  const successCount = Object.values(sourceQuality).filter((q) => q === 'complete' || q === 'partial').length;
   const totalSources = Object.keys(sourceQuality).length;
   const dataQuality: DataQuality = anyLoading
     ? 'loading'
@@ -267,16 +268,8 @@ export default function HomePage({ onTabChange }: HomePageProps) {
       <RouterStartupSection />
 
       <HealthSummarySection
-        healthScore={healthSummary?.health_score ?? 0}
-        healthScoreChange={healthSummary?.health_score_change ?? 0}
-        activeServices={healthSummary?.active_services ?? 0}
-        totalServices={healthSummary?.total_services ?? 0}
-        activeTasks={healthSummary?.active_tasks ?? 0}
-        activeTasksSource={healthSummary ? healthSummary.active_tasks_source ?? 'omo' : 'unavailable'}
-        todayRequests={healthSummary?.today_requests ?? 0}
-        todayRequestsChange={healthSummary?.today_requests_change ?? 0}
-        dataQuality={sourceQuality.summary}
-        degradedReasons={sourceQuality.summary === 'unavailable' ? ['健康摘要不可用'] : []}
+        summary={healthSummary}
+        dataQuality={summaryQuery.isFetching ? 'loading' : sourceQuality.summary}
       />
 
       <ThoughtStreamSection thoughts={thoughts} />
