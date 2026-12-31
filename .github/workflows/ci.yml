@@ -38,6 +38,13 @@ jobs:
         run: bunx tsc --noEmit
       - name: Build
         run: bun run build
+      - name: Offline built asset closure
+        run: bun tests/check-offline-assets.mjs
+      - name: Offline UI browser smoke
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          test -x "$CHROME_PATH"
+          CHROME_PATH="$CHROME_PATH" node tests/e2e/offline-assets-smoke.mjs
 
   security:
     runs-on: ubuntu-latest

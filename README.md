@@ -27,6 +27,7 @@ last_updated: 2026-09-06
 bun install
 bun run dev      # start dev server
 bun run build    # typecheck + production build
+bun tests/check-offline-assets.mjs  # verify self-contained HTML/CSS assets and pinned font
 bun run preview  # preview production build
 bun run test     # baseline: typecheck + unit + build + preview + e2e
 bun run test:unit
@@ -76,3 +77,5 @@ bun run typecheck
 > **doc-ssot 契约**: 上表中的所有数字均为易变事实, 不在本文件硬编码. 运行权威读源命令获取实时值.
 > 模板: `.omo/standards/readme-template.md` | 检测: `bin/gac/check-readme-hardcoded.py`
 
+
+The production `dist/` directory is generated, not a source-controlled deployment artifact. Build before serving, and run the offline asset-closure check. Inter is served from the local build; see `public/fonts/README.md` for provenance. The offline asset check does not certify API readiness or interactive operation.

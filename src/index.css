@@ -1,6 +1,16 @@
 @import "./styles/theme.css";
 @import "./styles/design-tokens.css";
 
+/* Pinned upstream Inter variable font, served from this build's public assets.
+ * Unavailable network and offline environments must not fetch a remote font. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   /* Legacy variable mappings — redirect to new Linear-style calm dark theme.
    * Phase 3 migration: CSS files referencing these will automatically use new colors.
