@@ -15,16 +15,22 @@ import type { Task, TaskListResponse } from './taskCenterTypes';
 export function useTasks() {
   return useQuery({
     queryKey: ['tasks'],
-    queryFn: async () => {
-      const response = await apiFetch<TaskListResponse>('/api/tasks');
+    queryFn: async ({ signal }) => {
+      const response = await apiFetch<TaskListResponse>('/api/tasks', { signal });
       if (!response.ok) {
         throw new Error(response.error || 'Failed to fetch tasks');
       }
-      return response.data?.items || [];
+      const data = response.data;
+      if (!data || !Array.isArray(data.items) || data.items.some((task) =>
+        !task || typeof task.id !== 'string' || typeof task.title !== 'string' || typeof task.status !== 'string'
+      )) {
+        throw new Error('任务服务返回无法识别的列表，不能判定为暂无任务');
+      }
+      return data;
     },
     staleTime: 30000,
     refetchInterval: 30000,
-    retry: 3,
+    retry: false,
   });
 }
 
