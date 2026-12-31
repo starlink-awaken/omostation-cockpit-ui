@@ -53,6 +53,18 @@ function displayValue(value: unknown, fallback = '未提供') {
   return JSON.stringify(value);
 }
 
+// KOS REST v1 returns snippet; older producers may return chunk/content/text.
+function resultSummary(result: JsonRecord): string {
+  for (const value of [result.snippet, result.chunk_text, result.content, result.text]) {
+    if (typeof value !== 'string') continue;
+    // Remove only the FTS emphasis markers. React renders the remaining text
+    // literally; other markup from knowledge documents is never interpreted.
+    const text = value.replace(/<\/?b>/gi, '').trim();
+    if (text) return text;
+  }
+  return '无摘要';
+}
+
 async function readJson(response: Response) {
   const data: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
@@ -389,7 +401,22 @@ export default function KOSWorkbench({ onNavigate, onOpenTarget, initialQuery }:
               searchObservation.state === 'results' ? `找到 ${results.length} 项` : '检索不可用或参数无效，不能判定为无匹配'}
           </div>
         )}
-        {searchObservation.state === 'results' && results.length > 0 && <div style={{ display: 'grid', gap: 8 }}>{results.map((result, index) => <article className="stat-card" key={`${displayValue(result.doc_id ?? result.id, 'result')}-${index}`}><strong>{displayValue(result.title ?? result.slug ?? result.name, '未命名知识')}</strong>{typeof result.zone === 'string' && <small className="text-muted"> · {result.zone}</small>}<p className="text-muted" style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>{displayValue(result.chunk_text ?? result.content ?? result.text, '无摘要')}</p></article>)}</div>}
+        {searchObservation.state === 'results' && results.length > 0 && (
+          <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+            {results.map((result, index) => (
+              <article className="stat-card" key={`${displayValue(result.doc_id ?? result.id, 'result')}-${index}`}
+                style={{ display: 'grid', gap: 8, alignItems: 'start', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 }}>
+                  <strong>{displayValue(result.title ?? result.slug ?? result.name, '未命名知识')}</strong>
+                  {typeof result.zone === 'string' && <small className="text-muted">· {result.zone}</small>}
+                </header>
+                <p className="text-muted" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{resultSummary(result)}</p>
+                {typeof result.canonical_path === 'string' && result.canonical_path.trim() &&
+                  <small className="text-muted">{result.canonical_path}</small>}
+              </article>
+            ))}
+          </div>
+        )}
         {context && <div><strong>上下文（未限定知识域）</strong><pre style={{ margin: 0, maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{JSON.stringify(context, null, 2)}</pre></div>}
         {clusters && <div><strong>聚类（未限定知识域）</strong><pre style={{ margin: 0, maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{JSON.stringify(clusters, null, 2)}</pre></div>}
         {searchObservation.state === 'idle' && !loading && !readError && !context && !clusters && <div className="text-muted">输入关键词后选择检索、构建上下文或查看聚类。</div>}
