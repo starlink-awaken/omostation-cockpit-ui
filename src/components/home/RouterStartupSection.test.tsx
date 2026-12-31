@@ -76,4 +76,24 @@ describe('router startup evidence', () => {
     expect(await screen.findByText('路由加载证据不可用')).toBeInTheDocument();
     expect(screen.queryByText('路由加载就绪')).not.toBeInTheDocument();
   });
+  it('shows independent knowledge-indexer evidence on the same read and hides it on failed refresh', async () => {
+    const at = Date.now() / 1000 - 30;
+    const value = { ...report('ready', [], [], [loaded]), background_observations: { knowledge_indexer: {
+      schema: 'cockpit.knowledge-indexer-observation/v1', local_task_state: 'RUNNING',
+      business_health: 'UNKNOWN', execution_authority: false,
+      registration: { state: 'PARTIAL', expected_patterns: 2, acknowledged_patterns: 1,
+        observed_at_epoch: at, expires_at_epoch: at + 300, refresh_in_progress: false },
+    } } };
+    vi.mocked(fetch).mockResolvedValueOnce(respond(value)).mockResolvedValueOnce(new Response('unavailable', { status: 503 }));
+    mount();
+    expect(await screen.findByText('路由加载就绪')).toBeInTheDocument();
+    expect(screen.getByText(/部分模式响应已确认/)).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '刷新路由证据' }));
+    expect(await screen.findByText('路由加载证据不可用')).toBeInTheDocument();
+    expect(screen.queryByText('1 / 2')).not.toBeInTheDocument();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(fetch).mock.calls.every(([url, opts]) => url === '/api/cockpit/router-health' && opts?.method === 'GET')).toBe(true);
+  });
+
 });
