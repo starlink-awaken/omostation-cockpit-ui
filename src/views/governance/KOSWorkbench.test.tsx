@@ -34,6 +34,25 @@ describe('KOS read observation', () => {
     expect(url).toContain('zone=demo');
   });
 
+  it('renders the real KOS REST snippet and canonical reference, keeping text literal', async () => {
+    mount(async () => response({ query: 'fixture', mode: 'keyword', results: [
+      { doc_id: 'doc1', title: 'REST evidence', zone: 'demo', canonical_path: 'kos::demo::evidence.md',
+        snippet: 'A <b>fixture</b> with <em>literal</em> text', source: 'keyword' },
+      { doc_id: 'doc2', title: 'Chunk evidence', zone: 'demo', snippet: ' ', chunk_text: 'Legacy chunk' },
+      { doc_id: 'doc3', title: 'Missing summary', zone: 'demo' },
+    ], count: 3 }));
+    query('fixture');
+    fireEvent.change(screen.getByRole('textbox', { name: 'KOS知识域' }), { target: { value: 'demo' } });
+    search();
+    const rest = (await screen.findByText('REST evidence')).closest('article')!;
+    expect(rest).toHaveTextContent('A fixture with <em>literal</em> text');
+    expect(rest.querySelector('em')).toBeNull();
+    expect(rest).toHaveTextContent('kos::demo::evidence.md');
+    expect(rest).not.toHaveTextContent('无摘要');
+    expect(screen.getByText('Legacy chunk')).toBeInTheDocument();
+    expect(screen.getByText('Missing summary').closest('article')).toHaveTextContent('无摘要');
+  });
+
   it('does not accept results outside the requested zone or display them as no match', async () => {
     mount(async () => response({ results: [{ title: 'Wrong zone result', zone: 'other' }] }));
     await screen.findByText('索引就绪 · 空库');
